@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baylog · Service desk</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:4vw;background:#eff3f4;color:#162d36;font:16px/1.55 system-ui}
+header,form,section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;background:#102d36;color:white;padding:28px;border-radius:16px}
+h1,h2,p{margin:0}small{color:#087362;font-weight:700;letter-spacing:.08em}header small{color:#85e6c8}
+input,select,button{font:inherit;border:1px solid #cad6d9;border-radius:8px;padding:10px;min-width:0}
+input{flex:1;width:150px}button{background:#086b60;color:white;cursor:pointer;border:0}
+article,#create{margin:18px 0;background:white;padding:22px;border-radius:14px}
+article form{border-top:1px solid #dae2e5;padding:14px 0}li{padding:3px}#error{color:#a02926;position:sticky;top:0;background:#fff3dc}
+strong{font-size:1.4rem}button:hover{background:#184e48}
+</style>
+<header><div><small>BAYLOG / SERVICE DESK</small><h1>Workshop orders</h1></div><strong id="summary"></strong></header>
+<form id="create"><input name="tag" placeholder="Vehicle tag" aria-label="Vehicle tag" maxlength="20" required>
+<input name="concern" placeholder="Customer concern" aria-label="Concern" maxlength="120" required><button>Check in vehicle</button></form>
+<section><input id="query" type="search" placeholder="Search vehicle history" aria-label="Search vehicles">
+<select id="filter" aria-label="Stage"><option value="">All stages</option><option>Checked in</option><option>In service</option><option>Ready</option><option>Collected</option></select></section>
+<p role="alert" id="error"></p><main></main>
+<template><article><small></small><h2></h2><p></p><ul></ul>
+<form><input name="label" aria-label="Item" placeholder="Part or labour" maxlength="60" required>
+<input name="qty" aria-label="Quantity" type="number" min="1" max="100" value="1" required>
+<input name="price" aria-label="Unit price" placeholder="Unit AED" type="number" min=".01" max="999999.99" step=".01" required>
+<button>Add line</button></form><button class="next"></button></article></template>
+<script>
+const $=s=>document.querySelector(s), stages=['Checked in','In service','Ready','Collected'];
+let jobs=[];
+const money=fils=>'AED '+(fils/100).toFixed(2);
+let saving=false;
+async function sync(data) {
+  if(saving) { $('#error').textContent='Please wait for the current request.'; return; }
+  saving=true;
+  try {
+    const res=await fetch('/jobs',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});
+    const result=await res.json();
+    if(!res.ok) throw Error(result.error);
+    jobs=result;
+    $('#error').textContent='';
+    if(data?.action==='create') {
+      $('#create').reset();
+      $('#query').value=$('#filter').value='';
+    }
+    render();
+  } catch(e) { $('#error').textContent=e.message; }
+  finally { saving=false; }
+}
+function render() {
+  const main=$('main');
+  main.replaceChildren();
+  $('#summary').textContent=jobs.filter(j=>j.stage<3).length+' active';
+  for(const job of jobs) {
+    const {stage,id,tag,items}=job;
+    if(!tag.includes($('#query').value.trim().toUpperCase()) || ($('#filter').value && $('#filter').value!==stages[stage])) continue;
+    const el=$('template').content.firstElementChild.cloneNode(true);
+    el.querySelector('small').textContent='#'+id+' · '+stages[stage]+' · '+job.opened+' UTC';
+    el.querySelector('h2').textContent=tag+' / '+money(job.total);
+    el.querySelector('p').textContent=job.concern;
+    for(const line of items) {
+      const li=document.createElement('li');
+      li.textContent=line.label+' × '+line.qty+' — '+money(line.qty*line.fils);
+      el.querySelector('ul').append(li);
+    }
+    const form=el.querySelector('form'), next=el.querySelector('.next');
+    if(stage===3) { form.remove(); next.remove(); }
+    else {
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const data=Object.fromEntries(new FormData(form));
+        sync({...data,qty:Number(data.qty),action:'item',id,stage});
+      };
+      if(stage===2) form.remove();
+      next.textContent='Move to '+stages[stage+1]+' →';
+      next.onclick=()=>sync({action:'advance',id,stage});
+    }
+    main.append(el);
+  }
+  if(!main.children.length) main.textContent='No matching orders. Check in a vehicle or change the filters.';
+}
+$('#create').onsubmit=e=>{e.preventDefault(); sync({action:'create',...Object.fromEntries(new FormData(e.target))});};
+$('#query').oninput=$('#filter').onchange=render;
+sync();
+</script></html>
