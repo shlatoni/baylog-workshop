@@ -11,6 +11,13 @@ A local workshop service-desk prototype for a single adviser. Check in a vehicle
 - SQLite foreign keys, uniqueness constraints and persistent order history.
 - Same-origin JSON API bound to localhost only.
 
+## Technology stack and design
+
+- **Backend:** Node.js HTTP and built-in SQLite; no framework or third-party runtime packages.
+- **Frontend:** HTML, CSS and vanilla JavaScript.
+- **Data model:** one vehicle tag groups many work orders; each order has line items. The SQL view calculates totals in fils.
+- **Validation:** prepared SQL statements bind input as data; normalized tags and a partial unique index prevent duplicate active jobs. The API checks Host/Origin and input format for a local-only demo, not as a substitute for authentication.
+
 ## Requirements and installation
 
 - Node.js 24 or newer (the app uses the built-in `node:sqlite` module).
@@ -39,9 +46,9 @@ Open http://127.0.0.1:3040. Enter the fictional tag DEMO-17 and a service concer
 
 ## Testing
 
-`node --test` runs seven isolated in-memory store tests and one HTTP integration test in a temporary directory. Stop your own running Baylog server before testing so port 3040 is available; do not terminate unrelated processes. The original application database is not used.
+`node --test` runs eight isolated in-memory store tests and one HTTP integration test in a temporary directory. Stop your own running Baylog server before testing so port 3040 is available; do not terminate unrelated processes. The original application database is not used.
 
-**Verified on Node.js 24.24.0:** 8 tests passed, 0 failed. The HTTP test verified restart persistence, totals, duplicate protection, stale actions, invalid JSON and oversized request handling.
+**Verified on Node.js 24.24.0 (26 December 2026):** 9 tests passed, 0 failed. The HTTP test covers restart persistence, totals, duplicate protection, stale actions, rejected cross-origin requests, invalid media type, invalid JSON and oversized requests. The added store test confirms normalized tags and SQL-like input are handled as data.
 
 For the optional browser test, install Python 3 and Playwright in an isolated virtual environment, install its Chromium browser, and run:
 
@@ -53,7 +60,7 @@ python -m playwright install chromium --only-shell
 python browser_test.py
 ```
 
-The script starts and stops only its own temporary Baylog server and uses a temporary SQLite database. Set `CHROMIUM_PATH` if using an existing Chromium executable. **Verified in Chromium 158.0.8127.0:** the browser smoke test passed check-in, invalid tags and quantities, duplicate vehicle protection, amount calculation, stage transitions, search, filtering, saved history after restart and repeat visits. No uncaught page errors were reported. The screenshot below was captured from the running application using fictional orders.
+The script starts and stops only its own temporary Baylog server and uses a temporary SQLite database. Set `CHROMIUM_PATH` if using an existing Chromium executable. **Previously verified in Chromium 158.0.8127.0 (25 December 2026):** the browser smoke test passed check-in, invalid tags and quantities, duplicate vehicle protection, amount calculation, stage transitions, search, filtering, saved history after restart and repeat visits. No uncaught page errors were reported. The screenshot below was captured from the running application using fictional orders. Application source was unchanged in the 26 December audit; the Chromium suite was not rerun because the current environment lacks a browser executable.
 
 ![Baylog workshop board showing fictional repeat visits](docs/screenshot.png)
 

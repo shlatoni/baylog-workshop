@@ -61,3 +61,21 @@ test('malformed action and vehicle input cannot change orders', t => {
   assert.equal(db.list().length,1);
   assert.equal(db.list()[0].items.length,0);
 });
+
+
+test('normalized tags and SQL-like text are stored as data', t => {
+  const db = open(':memory:');
+  t.after(db.close);
+  const note = "O'Brien; DROP TABLE jobs; --";
+  const label = "Filter's <replacement>";
+  db.change({...job,tag:'  demo-1  ',concern:note});
+  assert.throws(()=>db.change({...job,tag:'DEMO-1'}));
+  db.change({...item,label});
+  const [saved] = db.list();
+  assert.equal(saved.tag,'DEMO-1');
+  assert.equal(saved.concern,note);
+  assert.equal(saved.items[0].label,label);
+  assert.equal(saved.total,3063);
+  db.change({...job,tag:'DEMO-2'});
+  assert.equal(db.list().length,2);
+});

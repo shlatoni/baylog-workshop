@@ -33,6 +33,12 @@ test('HTTP workflow and storage after restart', {timeout:30000}, async t=>{
   assert.match(await (await fetch(url)).text(),/Workshop orders/);
   const create={action:'create',tag:'DEMO-17',concern:'Oil change'};
   await call(create,403,'https://example.org');
+  const wrongType = await fetch(url+'/jobs', {
+    method:'POST', headers:{origin:url,'content-type':'text/plain'},
+    body:JSON.stringify(create)
+  });
+  assert.equal(wrongType.status,403);
+  assert.equal(typeof (await wrongType.json()).error,'string');
   assert.deepEqual(await call(),[]);
   await call(create);
   await call(create,400);
